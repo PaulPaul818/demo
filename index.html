@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 行业投资研究看板</title>
+  <link rel="stylesheet" href="style.css">
+  <!--
+    ECharts 图表库：
+    Dashboard 里的涨跌幅排行图、产业链分布图都用它画。
+  -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div>
+      <h1>AI 行业投资研究看板</h1>
+      <p>从产业链、重点公司、ETF 和风险维度观察 AI 行业机会。</p>
+    </div>
+    <div class="header-note">仅供研究展示，不构成投资建议</div>
+  </header>
+
+  <main class="page-shell">
+    <section class="main-content">
+      <section class="panel hero-panel" aria-labelledby="overview-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="overview-title">AI 产业链全景图</h2>
+            <p>先看清楚产业链位置，再理解公司和 ETF 的投资逻辑。</p>
+          </div>
+        </div>
+
+        <div class="chain-flow" id="chainFlow">
+          <!-- 产业链卡片由 app.js 自动生成，方便以后改数据。 -->
+        </div>
+      </section>
+
+      <section class="panel dashboard-panel" aria-labelledby="dashboard-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="dashboard-title">AI 标的 Dashboard</h2>
+            <p>统计来自本地标的清单；涨跌幅排行来自已获取到的 Finnhub 行情缓存。</p>
+          </div>
+        </div>
+
+        <div class="metric-grid" id="metricGrid">
+          <div class="metric-card">
+            <span>当前追踪标的数量</span>
+            <strong id="metricTotal">--</strong>
+          </div>
+          <div class="metric-card">
+            <span>股票数量</span>
+            <strong id="metricStocks">--</strong>
+          </div>
+          <div class="metric-card">
+            <span>ETF 数量</span>
+            <strong id="metricEtfs">--</strong>
+          </div>
+          <div class="metric-card">
+            <span>今日上涨数量</span>
+            <strong id="metricUp">--</strong>
+          </div>
+          <div class="metric-card">
+            <span>今日下跌数量</span>
+            <strong id="metricDown">--</strong>
+          </div>
+        </div>
+
+        <div class="dashboard-charts">
+          <div class="chart-panel">
+            <div class="chart-title">
+              <h3>今日涨跌幅排行</h3>
+              <p>只展示已成功获取行情的标的，最多 10 个。</p>
+            </div>
+            <div class="dashboard-chart" id="changeRankChart"></div>
+            <p class="chart-empty hidden" id="changeRankEmpty">暂无行情数据</p>
+          </div>
+
+          <div class="chart-panel">
+            <div class="chart-title">
+              <h3>产业链分类分布</h3>
+              <p>来自本地标的列表，不需要请求 API。</p>
+            </div>
+            <div class="dashboard-chart" id="categoryChart"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="list-title">
+        <div class="section-heading list-heading">
+          <div>
+            <h2 id="list-title">美股相关股票和 ETF 标的列表</h2>
+            <p>覆盖芯片、云计算、大模型、AI 应用、工具链和指数化投资。</p>
+          </div>
+          <input id="searchInput" class="search-input" type="search" placeholder="搜索代码或名称">
+        </div>
+
+        <div class="filter-row" id="filterRow">
+          <!-- 筛选按钮由 app.js 自动生成。 -->
+        </div>
+
+        <div class="asset-grid" id="assetGrid">
+          <!-- 标的卡片由 app.js 自动生成。 -->
+        </div>
+      </section>
+    </section>
+
+    <!--
+      这里是左右拖拽布局的中间分隔条：
+      鼠标按住这条竖线拖动，就可以调整左侧列表和右侧详情区域的宽度。
+    -->
+    <div class="resize-divider" id="resizeDivider" role="separator" aria-label="拖拽调整左右宽度" aria-orientation="vertical"></div>
+
+    <aside class="detail-panel" aria-labelledby="detail-title">
+      <div class="detail-top">
+        <div>
+          <p class="eyebrow">标的详情</p>
+          <h2 id="detail-title">请选择一个标的</h2>
+        </div>
+        <span class="tag" id="detailCategory">等待选择</span>
+      </div>
+
+      <div id="detailEmpty" class="empty-state">
+        <p>点击左侧任意股票或 ETF 卡片，这里会展示最新行情、结构化研究内容和 TradingView K 线图。</p>
+      </div>
+
+      <div id="detailContent" class="detail-content hidden">
+        <div class="price-line">
+          <div>
+            <span class="ticker" id="detailTicker"></span>
+            <strong id="detailName"></strong>
+            <p class="detail-meta">
+              <span id="detailType"></span>
+              <span id="detailCategoryInline"></span>
+            </p>
+          </div>
+        </div>
+
+        <!--
+          这里是最新行情数据卡片：
+          app.js 会调用 Finnhub Quote API，把最新价、涨跌幅等信息填进来。
+        -->
+        <div class="quote-card" id="quoteCard">
+          <p class="quote-status" id="quoteStatus">正在获取最新行情...</p>
+          <div class="quote-grid" id="quoteGrid">
+            <div>
+              <span>最新价</span>
+              <strong id="quoteCurrent">--</strong>
+            </div>
+            <div>
+              <span>涨跌额</span>
+              <strong id="quoteChange">--</strong>
+            </div>
+            <div>
+              <span>涨跌幅</span>
+              <strong id="quotePercent">--</strong>
+            </div>
+            <div>
+              <span>今日开盘价</span>
+              <strong id="quoteOpen">--</strong>
+            </div>
+            <div>
+              <span>今日最高价</span>
+              <strong id="quoteHigh">--</strong>
+            </div>
+            <div>
+              <span>今日最低价</span>
+              <strong id="quoteLow">--</strong>
+            </div>
+            <div>
+              <span>前收盘价</span>
+              <strong id="quotePrevClose">--</strong>
+            </div>
+            <div>
+              <span>更新时间</span>
+              <strong id="quoteTime">--</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-block">
+          <h3>一句话简介</h3>
+          <p id="detailIntro"></p>
+        </div>
+
+        <div class="detail-block">
+          <h3>AI 相关业务暴露</h3>
+          <p id="detailAiExposure"></p>
+        </div>
+
+        <div class="detail-block">
+          <h3>研究逻辑</h3>
+          <p id="detailThesis"></p>
+        </div>
+
+        <div class="detail-block">
+          <h3>核心驱动因素</h3>
+          <ul id="detailKeyDrivers"></ul>
+        </div>
+
+        <div class="detail-block">
+          <h3>估值关注点</h3>
+          <p id="detailValuationNotes"></p>
+        </div>
+
+        <div class="detail-block">
+          <h3>后续观察指标</h3>
+          <ul id="detailWatchMetrics"></ul>
+        </div>
+
+        <div class="detail-block">
+          <h3>相关竞争对手</h3>
+          <p id="detailCompetitors"></p>
+        </div>
+
+        <div class="detail-block risk-block">
+          <h3>主要风险</h3>
+          <ul id="detailRisks"></ul>
+        </div>
+
+        <div class="detail-block source-block">
+          <h3>数据来源备注</h3>
+          <p id="detailSourceNotes"></p>
+          <p id="detailDisclaimer"></p>
+        </div>
+
+        <div class="detail-block">
+          <h3>真实 TradingView K 线图</h3>
+          <!--
+            这块是在创建图表容器：
+            app.js 会把 TradingView Advanced Chart Widget 放进这个 div。
+          -->
+          <div class="mini-chart" id="trendChart"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    本页面为本地静态原型，所有数据均为模拟示例，不构成任何投资建议。
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
